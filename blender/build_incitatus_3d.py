@@ -93,7 +93,7 @@ HEX = {
     "emerald": "#2f9c6a", "ruby": "#c1272d", "sapphire": "#2d5fa8",
     "sky_warm": "#e2bd86", "sky_cool": "#4f6a80",
     "slate": "#1c1018", "floor_dark": "#39251b", "floor_light": "#9a8261",
-    "flame": "#ff8a2e",
+    "flame": "#ff8a2e", "ivory": "#efe0c2", "wax": "#a5192a",
 }
 
 # PBR families: generated tileable maps (blender/make_textures.py), procedural
@@ -101,7 +101,7 @@ HEX = {
 FAMILIES = {
     "marble": dict(normal="marble_normal.png", rough="marble_rough.png", n_strength=0.16, map_scale=3.5,
                    r_min=0.14, r_max=0.38, metallic=0.0, n_scale=3.2, n_detail=5.0, n_distort=1.2,
-                   color_mode="vein", color_amt=0.13),
+                   color_mode="vein", color_amt=0.13, sss=(0.10, (0.6, 0.55, 0.5), 0.03)),
     "gold": dict(normal="gold_normal.png", rough="gold_rough.png", n_strength=0.20, map_scale=4.0,
                  r_min=0.22, r_max=0.46, metallic=1.0, n_scale=9.0, n_detail=3.0, n_distort=0.4,
                  color_mode="mottle", color_amt=0.10),
@@ -116,7 +116,13 @@ FAMILIES = {
                   color_mode="mottle", color_amt=0.10),
     "skin": dict(normal="skin_normal.png", rough="skin_rough.png", n_strength=0.10, map_scale=8.0,
                  r_min=0.45, r_max=0.60, metallic=0.0, n_scale=22.0, n_detail=3.0, n_distort=0.2,
-                 color_mode="mottle", color_amt=0.05),
+                 color_mode="mottle", color_amt=0.05, sss=(0.22, (0.9, 0.32, 0.16), 0.015)),
+    "ivory": dict(normal="marble_normal.png", rough="marble_rough.png", n_strength=0.14, map_scale=4.5,
+                  r_min=0.22, r_max=0.42, metallic=0.0, n_scale=4.0, n_detail=4.0, n_distort=0.8,
+                  color_mode="mottle", color_amt=0.05, sss=(0.32, (0.8, 0.55, 0.3), 0.025)),
+    "wax": dict(normal="fabric_normal.png", rough="fabric_rough.png", n_strength=0.08, map_scale=4.0,
+                r_min=0.28, r_max=0.48, metallic=0.0, n_scale=7.0, n_detail=2.0, n_distort=0.3,
+                color_mode="mottle", color_amt=0.07, sss=(0.5, (1.0, 0.3, 0.15), 0.02)),
 }
 
 FAMILY_OF = {
@@ -129,6 +135,7 @@ FAMILY_OF = {
     "cream": "fabric", "white": "fabric", "straw": "fabric",
     "horse": "horse", "horse_light": "horse", "horse_dark": "horse", "horse_point": "horse",
     "skin": "skin", "skin_shade": "skin",
+    "ivory": "ivory", "wax": "wax",
 }
 
 # Self-lit materials (lamp glows, the courtyard sun disc, brazier flames).
@@ -254,6 +261,14 @@ def mat(key):
         mr.inputs["To Max"].default_value = cfg["r_max"]
         links.new(mr.outputs["Result"], bsdf.inputs["Roughness"])
         _set_input(bsdf, "Metallic", cfg["metallic"])
+        # Principled subsurface scattering: weight, per-channel radius and world-space scale
+        sss = cfg.get("sss")
+        if sss:
+            weight, radius, scale = sss
+            _set_input(bsdf, ("Subsurface Weight", "Subsurface"), weight)
+            if "Subsurface Radius" in bsdf.inputs:
+                bsdf.inputs["Subsurface Radius"].default_value = radius
+            _set_input(bsdf, "Subsurface Scale", scale)
 
     em = EMISSIVE.get(key, 0.0)
     if em > 0:
@@ -911,7 +926,7 @@ def build_senate():
     box("lec_scroll", b + Vector((-3.2, -0.02, 1.72)), (1.35, 0.08, 1.55), "cream", rot=(math.radians(-22), 0, 0), bevel=0.03)
     for sy in (-0.36, 0.36):
         cyl("lec_roll_%d" % (sy > 0), b + Vector((-3.2 - (0 if sy < 0 else 0.0), sy, 1.45 + sy * 0.4)), 0.075, 1.4, "cream", rot=(0, math.radians(90), 0), verts=12)
-    sph("lec_seal", b + Vector((-2.7, -0.38, 1.55)), (0.13, 0.05, 0.13), "crimson")
+    sph("lec_seal", b + Vector((-2.7, -0.38, 1.55)), (0.13, 0.05, 0.13), "wax")
     # hero senator at lectern + foreground reaction senators
     make_senator("sen_hero", b + Vector((-4.5, -0.4, 0)), math.radians(-24), robe="cream", hair="marble", shocked=False, scale=1.02)
     make_senator("sen_front_left", b + Vector((-2.1, -1.5, 0)), 0.12, robe="marble", hair="marble_shade", shocked=True, scale=0.96)
@@ -1025,7 +1040,7 @@ def build_stable():
         sph("st_lampglow%d" % int(lx), b + Vector((lx, 2.6, 5.8)), (0.24, 0.24, 0.3), "gold_bright", segments=12, rings=8)
     # ivory manger with golden barley heap and pitcher on a marble pedestal (right side)
     box("manger_ped", b + Vector((4.2, 1.4, 0.62)), (1.4, 1.1, 1.25), "marble_shade", bevel=0.07)
-    box("manger_trough", b + Vector((4.2, 1.4, 1.43)), (1.95, 1.25, 0.42), "cream", bevel=0.12)
+    box("manger_trough", b + Vector((4.2, 1.4, 1.43)), (1.95, 1.25, 0.42), "ivory", bevel=0.12)
     box("manger_rim", b + Vector((4.2, 1.4, 1.64)), (2.05, 1.35, 0.08), "marble")
     sph("manger_grain", b + Vector((4.2, 1.4, 1.77)), (0.82, 0.52, 0.3), "gold", segments=20, rings=10)
     for i in range(10):
@@ -1077,7 +1092,7 @@ def build_archive():
     for ry in (-1.15, 1.15):
         cyl("ar_roll%d" % (ry > 0), b + Vector((ry, 2.3 + ry * -0.28, 1.42 + ry * 0.28)), 0.11, 3.2, "cream", rot=(0, math.radians(90), 0), verts=12)
     # wax seal + quill + candle
-    sph("ar_seal", b + Vector((1.1, 1.15, 1.98)), (0.2, 0.08, 0.2), "crimson")
+    sph("ar_seal", b + Vector((1.1, 1.15, 1.98)), (0.2, 0.08, 0.2), "wax")
     cyl("ar_seal_ring", b + Vector((1.1, 1.13, 1.98)), 0.16, 0.05, "gold_dark", rot=(math.radians(74), 0, 0), verts=18)
     cyl("ar_quill", b + Vector((-1.35, 1.1, 2.2)), 0.03, 1.15, "cream", rot=(math.radians(24), math.radians(35), 0), verts=8)
     sph("ar_ink", b + Vector((-1.5, 1.08, 1.82)), (0.17, 0.17, 0.16), "ink", segments=14, rings=8)
