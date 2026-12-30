@@ -94,6 +94,7 @@ HEX = {
     "sky_warm": "#e2bd86", "sky_cool": "#4f6a80",
     "slate": "#1c1018", "floor_dark": "#39251b", "floor_light": "#9a8261",
     "flame": "#ff8a2e", "ivory": "#efe0c2", "wax": "#a5192a",
+    "mote": "#ffe2a0", "ember": "#ff7a22",
 }
 
 # PBR families: generated tileable maps (blender/make_textures.py), procedural
@@ -139,7 +140,7 @@ FAMILY_OF = {
 }
 
 # Self-lit materials (lamp glows, the courtyard sun disc, brazier flames).
-EMISSIVE = {"gold_bright": 0.55, "flame": 6.0}
+EMISSIVE = {"gold_bright": 0.55, "flame": 6.0, "mote": 6.0, "ember": 8.5}
 
 PLAIN_ROUGH = {
     "emerald": 0.07, "ruby": 0.07, "sapphire": 0.07,
@@ -1307,6 +1308,92 @@ def build_reflection_probes(scene):
                      rot=(math.pi / 2.0, 0.0, 0.0))
 
 
+def add_particle_system(scene, name, emitter, instance, count, lifetime, lifetime_random=0.4,
+                        normal=0.0, align=(0.0, 0.0, 0.0), factor_random=0.0, brownian=0.0,
+                        size=1.0, size_random=0.5, seed=1):
+    """Real Blender emitter particle system rendering instanced glowing mesh particles."""
+    try:
+        pset = bpy.data.particles.new(name + "_pset")
+    except Exception as exc:
+        print("Particle system unavailable:", exc)
+        return None
+    lifetime = max(4, int(lifetime))
+    for attr, val in (("type", "EMITTER"),
+                      ("count", int(count)),
+                      ("frame_start", 1 - int(lifetime * 1.4)),
+                      ("frame_end", FRAMES + 1),
+                      ("lifetime", lifetime),
+                      ("lifetime_random", lifetime_random),
+                      ("emit_from", "VOLUME"),
+                      ("use_emit_random", False),
+                      ("normal_factor", normal),
+                      ("factor_random", factor_random),
+                      ("object_align_factor", align),
+                      ("physics_type", "NEWTON"),
+                      ("mass", 1.0),
+                      ("brownian_factor", brownian),
+                      ("drag_factor", 0.0),
+                      ("render_type", "OBJECT"),
+                      ("instance_object", instance),
+                      ("particle_size", size),
+                      ("size_random", size_random),
+                      ("use_rotations", False),
+                      ("show_unborn", False),
+                      ("use_dead", False),
+                      ("use_emit_random", False)):
+        if hasattr(pset, attr):
+            try:
+                setattr(pset, attr, val)
+            except Exception:
+                pass
+    try:
+        pset.effector_weights.gravity = 0.0
+    except Exception:
+        pass
+    try:
+        mod = emitter.modifiers.new(name + "_particles", "PARTICLE_SYSTEM")
+        psys = emitter.particle_systems[-1]
+        psys.settings = pset
+        if hasattr(psys, "seed"):
+            psys.seed = seed
+    except Exception as exc:
+        print("Particle system attach failed:", exc)
+        return None
+    return psys
+
+
+def build_particles(scene):
+    S, C, T, A, F = SEN_OFF, COURT_OFF, STABLE_OFF, ARCHIVE_OFF, FINALE_OFF
+    source = Vector((0.0, 0.0, -80.0))
+    mote = sph("mote_instance", source, (0.028, 0.028, 0.028), "mote", segments=8, rings=5)
+    ember = sph("ember_instance", source, (0.024, 0.024, 0.034), "ember", segments=8, rings=5)
+
+    def emit_volume(name, loc, size, inst, count, lifetime, **kw):
+        em = box(name, loc, size, None)
+        try:
+            em.show_instancer_for_render = False
+        except Exception:
+            pass
+        add_particle_system(scene, name, em, inst, count, lifetime, **kw)
+        return em
+
+    # Drifting gold dust: around the stable manger, above the archive desk, around the finale halo
+    emit_volume("PX_stable_dust", Vector(T) + Vector((4.1, 1.2, 2.3)), (2.0, 1.3, 1.3), mote, 950, 62,
+                normal=0.02, align=(0.006, 0.004, 0.014), factor_random=0.025, brownian=0.06,
+                size=1.0, size_random=0.55, seed=11)
+    emit_volume("PX_archive_dust", Vector(A) + Vector((0.0, 2.1, 2.2)), (3.0, 1.9, 0.9), mote, 760, 66,
+                normal=0.012, align=(0.005, 0.003, 0.012), factor_random=0.02, brownian=0.05,
+                size=1.0, size_random=0.55, seed=23)
+    emit_volume("PX_finale_dust", Vector(F) + Vector((2.0, 3.7, 3.7)), (4.6, 1.9, 3.0), mote, 860, 68,
+                normal=0.012, align=(0.004, 0.0, 0.014), factor_random=0.02, brownian=0.05,
+                size=1.1, size_random=0.55, seed=37)
+    # Rising embers from the two Senate braziers
+    for i, bx in enumerate((-6.2, 6.2)):
+        emit_volume("PX_brazier_embers%d" % i, Vector(S) + Vector((bx, 2.2, 1.62)), (0.5, 0.5, 0.1), ember, 520, 42,
+                    normal=0.0, align=(0.0, 0.0, 0.3), factor_random=0.2, brownian=0.035,
+                    size=1.0, size_random=0.5, seed=51 + i)
+
+
 # ---------------------------------------------------------------- camera
 def build():
     scene = clear_scene()
@@ -1360,6 +1447,7 @@ def build():
     }
     build_lights(scene)
     build_reflection_probes(scene)
+    build_particles(scene)
     return scene, cam, sets
 
 
