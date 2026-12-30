@@ -94,7 +94,7 @@ HEX = {
     "sky_warm": "#e2bd86", "sky_cool": "#4f6a80",
     "slate": "#1c1018", "floor_dark": "#39251b", "floor_light": "#9a8261",
     "flame": "#ff8a2e", "ivory": "#efe0c2", "wax": "#a5192a",
-    "mote": "#ffe2a0", "ember": "#ff7a22",
+    "mote": "#ffcb74", "ember": "#ff7a22",
 }
 
 # PBR families: generated tileable maps (blender/make_textures.py), procedural
@@ -140,7 +140,7 @@ FAMILY_OF = {
 }
 
 # Self-lit materials (lamp glows, the courtyard sun disc, brazier flames).
-EMISSIVE = {"gold_bright": 0.55, "flame": 6.0, "mote": 6.0, "ember": 8.5}
+EMISSIVE = {"gold_bright": 0.55, "flame": 6.0, "mote": 3.6, "ember": 8.5}
 
 PLAIN_ROUGH = {
     "emerald": 0.07, "ruby": 0.07, "sapphire": 0.07,
@@ -1305,7 +1305,6 @@ def build_reflection_probes(scene):
     S, C, T, A, F = SEN_OFF, COURT_OFF, STABLE_OFF, ARCHIVE_OFF, FINALE_OFF
     # Polished floors: Senate floor and dais, stable mosaic, courtyard paving, finale floor and backdrop
     add_planar_probe(scene, "RP_senate_floor", Vector(S) + Vector((0.0, 2.0, 0.0)), size=7.0, influence=11.0)
-    add_planar_probe(scene, "RP_senate_dais", Vector(S) + Vector((0.0, -2.2, 0.43)), size=2.2, influence=2.4)
     add_planar_probe(scene, "RP_stable_mosaic", Vector(T) + Vector((0.0, -1.0, 0.045)), size=2.6, influence=3.2)
     add_planar_probe(scene, "RP_courtyard", Vector(C) + Vector((0.5, 2.5, 0.0)), size=10.0, influence=15.0)
     add_planar_probe(scene, "RP_finale_floor", Vector(F) + Vector((1.5, 2.0, 0.0)), size=7.0, influence=10.0)
