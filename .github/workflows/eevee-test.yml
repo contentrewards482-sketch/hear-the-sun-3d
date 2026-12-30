@@ -1,0 +1,62 @@
+name: EEVEE test frames
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "blender/build_incitatus_3d.py"
+      - "blender/make_textures.py"
+      - "blender/make_overlays.py"
+      - "blender/make_soundtrack.py"
+
+permissions:
+  contents: write
+
+jobs:
+  test-frames:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Blender, Xvfb and numpy
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender xvfb python3-numpy fonts-dejavu-core
+          blender --version | head -n 3
+
+      - name: Generate normal and roughness maps
+        run: python3 blender/make_textures.py
+
+      - name: Render EEVEE sample frames
+        run: |
+          mkdir -p tests/blender-review
+          rc=0
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a blender -b -noaudio -P blender/build_incitatus_3d.py -- \
+            --frames 60,180,380,490,615,665,730,790,850,1030,1200,1400 \
+            --format JPEG --out "$PWD/tests/blender-review" > eevee_test.log 2>&1 || rc=$?
+          if [ "$rc" -ne 0 ] || grep -q "Traceback" eevee_test.log; then
+            tail -n 120 eevee_test.log; exit 1
+          fi
+          grep -E "Rendered frame" eevee_test.log || true
+          ls -la tests/blender-review
+
+      - name: Upload test frames
+        uses: actions/upload-artifact@v4
+        with:
+          name: eevee-test-frames
+          path: tests/blender-review
+          retention-days: 14
+
+      - name: Commit test frames for review
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tests/blender-review
+          if git diff --cached --quiet; then
+            echo "No test frame changes to commit"
+          else
+            git commit -m "Update EEVEE review frames"
+            git pull --rebase --autostash origin main
+            git push
+          fi
