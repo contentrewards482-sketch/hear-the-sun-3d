@@ -1276,10 +1276,15 @@ def build_lights(scene):
 
 def add_planar_probe(scene, name, loc, size=6.0, influence=10.0, rot=(0.0, 0.0, 0.0)):
     """EEVEE reflection-plane probe: mirrors the scene across the probe plane for glossy surfaces."""
-    try:
-        probe = bpy.data.lightprobes.new(name, "PLANE")
-    except Exception as exc:
-        print("Planar reflection probe unavailable:", exc)
+    probe = None
+    for probe_type in ("PLANAR", "PLANE"):
+        try:
+            probe = bpy.data.lightprobes.new(name, probe_type)
+            break
+        except Exception:
+            probe = None
+    if probe is None:
+        print("Planar reflection probe unavailable")
         return None
     ob = bpy.data.objects.new(name, probe)
     scene.collection.objects.link(ob)
@@ -1368,8 +1373,8 @@ def build_particles(scene):
     mote = sph("mote_instance", source, (0.028, 0.028, 0.028), "mote", segments=8, rings=5)
     ember = sph("ember_instance", source, (0.024, 0.024, 0.034), "ember", segments=8, rings=5)
 
-    def emit_volume(name, loc, size, inst, count, lifetime, **kw):
-        em = box(name, loc, size, None)
+    def emit_volume(name, loc, vol, inst, count, lifetime, **kw):
+        em = box(name, loc, vol, None)
         try:
             em.show_instancer_for_render = False
         except Exception:
