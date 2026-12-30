@@ -2,6 +2,15 @@ name: Render Incitatus 3D (Blender)
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - "blender/build_incitatus_3d.py"
+      - "blender/make_textures.py"
+      - "blender/make_soundtrack.py"
+      - "blender/make_overlays.py"
+      - "blender/render.sh"
+      - "blender/assets/**"
+      - ".github/workflows/blender-3d.yml"
 
 permissions:
   contents: write
