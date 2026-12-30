@@ -1258,6 +1258,40 @@ def build_lights(scene):
               target=(1.5, 1.3, 3.2), spot_size=62.0, spot_blend=0.8, radius=1.0)
 
 
+def add_planar_probe(scene, name, loc, size=6.0, influence=10.0, rot=(0.0, 0.0, 0.0)):
+    """EEVEE reflection-plane probe: mirrors the scene across the probe plane for glossy surfaces."""
+    try:
+        probe = bpy.data.lightprobes.new(name, "PLANE")
+    except Exception as exc:
+        print("Planar reflection probe unavailable:", exc)
+        return None
+    ob = bpy.data.objects.new(name, probe)
+    scene.collection.objects.link(ob)
+    ob.location = Vector(loc)
+    ob.rotation_euler = rot
+    ob.scale = (size, size, 1.0)
+    for attr, val in (("influence_distance", influence), ("falloff", 0.25),
+                      ("clip_start", 0.05), ("clip_end", 60.0)):
+        if hasattr(probe, attr):
+            try:
+                setattr(probe, attr, val)
+            except Exception:
+                pass
+    return ob
+
+
+def build_reflection_probes(scene):
+    S, C, T, A, F = SEN_OFF, COURT_OFF, STABLE_OFF, ARCHIVE_OFF, FINALE_OFF
+    # Polished floors: Senate floor and dais, stable mosaic, courtyard paving, finale floor and backdrop
+    add_planar_probe(scene, "RP_senate_floor", Vector(S) + Vector((0.0, 2.0, 0.0)), size=7.0, influence=11.0)
+    add_planar_probe(scene, "RP_senate_dais", Vector(S) + Vector((0.0, -2.2, 0.43)), size=2.2, influence=2.4)
+    add_planar_probe(scene, "RP_stable_mosaic", Vector(T) + Vector((0.0, -1.0, 0.045)), size=2.6, influence=3.2)
+    add_planar_probe(scene, "RP_courtyard", Vector(C) + Vector((0.5, 2.5, 0.0)), size=10.0, influence=15.0)
+    add_planar_probe(scene, "RP_finale_floor", Vector(F) + Vector((1.5, 2.0, 0.0)), size=7.0, influence=10.0)
+    add_planar_probe(scene, "RP_finale_backdrop", Vector(F) + Vector((1.5, 7.2, 4.2)), size=6.0, influence=3.5,
+                     rot=(math.pi / 2.0, 0.0, 0.0))
+
+
 # ---------------------------------------------------------------- camera
 def build():
     scene = clear_scene()
@@ -1276,7 +1310,10 @@ def build():
     for attr, val in (("use_gtao", True), ("gtao_distance", 0.9), ("gtao_factor", 1.0),
                       ("gtao_quality", 0.25), ("use_gtao_bent_normals", True), ("use_gtao_bounce", False),
                       ("use_soft_shadows", True),
-                      ("use_ssr", False), ("use_bloom", False),
+                      ("use_ssr", True), ("use_ssr_halfres", True), ("ssr_quality", 0.5),
+                      ("ssr_max_roughness", 0.55), ("ssr_thickness", 0.25), ("ssr_border_fade", 0.1),
+                      ("ssr_firefly_fac", 8.0), ("use_ssr_refraction", False),
+                      ("use_bloom", False),
                       ("use_motion_blur", False), ("use_volumetric_lights", False)):
         if hasattr(eevee, attr):
             setattr(eevee, attr, val)
@@ -1307,6 +1344,7 @@ def build():
         "finale": build_finale(),
     }
     build_lights(scene)
+    build_reflection_probes(scene)
     return scene, cam, sets
 
 
