@@ -1,0 +1,132 @@
+name: Render Incitatus 3D (Blender)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "blender/build_incitatus_3d.py"
+      - "blender/make_textures.py"
+      - "blender/make_soundtrack.py"
+      - "blender/make_overlays.py"
+      - "blender/render.sh"
+      - "blender/assets/**"
+      - ".github/workflows/blender-3d.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        chunk: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Blender, Xvfb and numpy
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender xvfb python3-numpy fonts-dejavu-core
+          blender --version | head -n 3
+
+      - name: Generate normal and roughness maps
+        run: python3 blender/make_textures.py
+
+      - name: Render EEVEE frames (chunk ${{ matrix.chunk }} of 6)
+        run: |
+          mkdir -p blender/frames
+          rc=0
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a blender -b -noaudio -P blender/build_incitatus_3d.py -- \
+            --render --chunk ${{ matrix.chunk }} --chunks 6 --out "$PWD/blender/frames" > render.log 2>&1 || rc=$?
+          if [ "$rc" -ne 0 ] || grep -q "Traceback" render.log; then
+            tail -n 120 render.log; exit 1
+          fi
+          grep -E "Rendering frames|Rendered .* frames" render.log || true
+          ls blender/frames | wc -l
+
+      - name: Upload rendered frames
+        uses: actions/upload-artifact@v4
+        with:
+          name: frames-${{ matrix.chunk }}
+          path: blender/frames
+          retention-days: 7
+
+      - name: Upload Blender scene file
+        if: matrix.chunk == 0
+        uses: actions/upload-artifact@v4
+        with:
+          name: scene-file
+          path: blender/incitatus_3d.blend
+          retention-days: 7
+
+  mux:
+    needs: render
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ffmpeg, fonts and numpy
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core fontconfig python3-numpy
+          ffmpeg -version | head -n 2
+
+      - name: Download rendered frames
+        uses: actions/download-artifact@v4
+        with:
+          pattern: frames-*
+          merge-multiple: true
+          path: blender/frames
+
+      - name: Download Blender scene file
+        uses: actions/download-artifact@v4
+        with:
+          name: scene-file
+          path: blender
+
+      - name: Build soundtrack and overlays
+        run: |
+          python3 blender/make_soundtrack.py
+          python3 blender/make_overlays.py
+
+      - name: Mux 3D film with audio, captions and fades
+        run: |
+          count=$(ls blender/frames/frame_*.png | wc -l)
+          echo "Frames: $count"
+          ffmpeg -y -start_number 1 -framerate 30 -i blender/frames/frame_%04d.png \
+            -i blender/soundtrack.wav \
+            -vf "ass=blender/overlays.ass,fade=t=in:st=0:d=0.25,fade=t=out:st=49.0:d=0.5" \
+            -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -r 30 \
+            -c:a aac -b:a 192k -ar 48000 -movflags +faststart -shortest \
+            blender/incitatus-3d.mp4
+          cp blender/incitatus-3d.mp4 deliverables/incitatus-3d.mp4
+          ls -lh blender/incitatus-3d.mp4
+
+      - name: Upload rendered 3D film artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: incitatus-3d-mp4
+          path: |
+            blender/incitatus-3d.mp4
+            blender/soundtrack.wav
+            blender/overlays.ass
+            blender/incitatus_3d.blend
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Commit rendered MP4 and Blender file to the repository
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add deliverables/incitatus-3d.mp4 blender/incitatus_3d.blend 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "No rendered changes to commit"
+          else
+            git commit -m "Render 3D Incitatus episode with Blender"
+            git pull --rebase --autostash origin main
+            git push
+          fi
