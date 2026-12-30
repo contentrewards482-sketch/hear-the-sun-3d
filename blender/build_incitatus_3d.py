@@ -116,13 +116,13 @@ FAMILIES = {
                   color_mode="mottle", color_amt=0.10),
     "skin": dict(normal="skin_normal.png", rough="skin_rough.png", n_strength=0.10, map_scale=8.0,
                  r_min=0.45, r_max=0.60, metallic=0.0, n_scale=22.0, n_detail=3.0, n_distort=0.2,
-                 color_mode="mottle", color_amt=0.05, sss=(0.22, (0.9, 0.32, 0.16), 0.015)),
+                 color_mode="mottle", color_amt=0.05, sss=(0.26, (1.0, 0.34, 0.18), 0.022)),
     "ivory": dict(normal="marble_normal.png", rough="marble_rough.png", n_strength=0.14, map_scale=4.5,
                   r_min=0.22, r_max=0.42, metallic=0.0, n_scale=4.0, n_detail=4.0, n_distort=0.8,
                   color_mode="mottle", color_amt=0.05, sss=(0.32, (0.8, 0.55, 0.3), 0.025)),
     "wax": dict(normal="fabric_normal.png", rough="fabric_rough.png", n_strength=0.08, map_scale=4.0,
-                r_min=0.28, r_max=0.48, metallic=0.0, n_scale=7.0, n_detail=2.0, n_distort=0.3,
-                color_mode="mottle", color_amt=0.07, sss=(0.5, (1.0, 0.3, 0.15), 0.02)),
+                r_min=0.30, r_max=0.44, metallic=0.0, n_scale=7.0, n_detail=2.0, n_distort=0.3,
+                color_mode="mottle", color_amt=0.04, sss=(0.5, (1.0, 0.3, 0.15), 0.02)),
 }
 
 FAMILY_OF = {
