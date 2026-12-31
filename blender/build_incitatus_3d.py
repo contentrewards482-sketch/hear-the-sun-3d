@@ -1217,6 +1217,14 @@ def build_world(scene):
     links.new(amb.outputs["Background"], mix.inputs[1])
     links.new(bg.outputs["Background"], mix.inputs[2])
     links.new(mix.outputs["Shader"], out.inputs["Surface"])
+    # Light atmospheric haze: a low-density world volume that scatters spot, sun and area lights
+    # into soft beams and depth without fogging out the sets.
+    vol = nodes.new("ShaderNodeVolumeScatter")
+    _set_input(vol, "Color", (1.0, 0.94, 0.86, 1.0))
+    _set_input(vol, "Density", 0.012)
+    _set_input(vol, "Anisotropy", 0.55)
+    if "Volume" in out.inputs:
+        links.new(vol.outputs["Volume"], out.inputs["Volume"])
     if sky is not None:
         amb_node, tint_node = sky
         for t, strength, hex_tint in WORLD_LOOKS:
@@ -1420,7 +1428,11 @@ def build():
                       ("ssr_max_roughness", 0.55), ("ssr_thickness", 0.25), ("ssr_border_fade", 0.1),
                       ("ssr_firefly_fac", 8.0), ("use_ssr_refraction", False),
                       ("use_bloom", False),
-                      ("use_motion_blur", False), ("use_volumetric_lights", False)):
+                      ("use_motion_blur", False),
+                      ("use_volumetric_lights", True), ("volumetric_start", 0.1), ("volumetric_end", 45.0),
+                      ("volumetric_tile_size", "16"), ("volumetric_samples", 32),
+                      ("volumetric_sample_distribution", 0.85),
+                      ("use_volumetric_shadows", True), ("volumetric_shadow_samples", 16)):
         if hasattr(eevee, attr):
             setattr(eevee, attr, val)
     try:
