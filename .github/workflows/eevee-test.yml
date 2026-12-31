@@ -33,7 +33,7 @@ jobs:
           mkdir -p tests/blender-review
           rc=0
           LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a blender -b -noaudio -P blender/build_incitatus_3d.py -- \
-            --frames 60,180,380,490,615,665,730,790,850,1030,1200,1400 \
+            --frames 60,180,223,380,490,615,665,730,790,850,1030,1035,1200,1400 \
             --format JPEG --out "$PWD/tests/blender-review" > eevee_test.log 2>&1 || rc=$?
           if [ "$rc" -ne 0 ] || grep -q "Traceback" eevee_test.log; then
             tail -n 120 eevee_test.log; exit 1
