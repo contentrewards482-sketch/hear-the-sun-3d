@@ -1167,14 +1167,15 @@ def add_light(scene, name, kind, base, pos, energy, color, target=None, size=1.0
 
 HDRI_PATH = os.path.join(ROOT, "assets", "hdri_sky_1k.hdr")
 
-# Per-scene sky: (time, HDRI strength, tint) for the ambient HDRI light.
+# Per-scene sky: (time, HDRI strength, tint, volumetric haze density) for ambient light and
+# atmospheric scattering. Scenes with strong practical glow get thinner haze so backdrops stay dark.
 WORLD_LOOKS = [
-    (0.0, 0.05, "#9f96b6"),    # Senate: cool, moody
-    (7.4, 0.24, "#ffddb0"),    # Courtyard: warm daylight
-    (13.8, 0.10, "#ffe7c6"),   # Stable: sunlit interior
-    (26.65, 0.055, "#a49bb8"), # Senators react: Senate mood
-    (36.65, 0.045, "#dcc8a8"), # Archive: dim candlelit warmth
-    (44.7, 0.075, "#e6bb80"),  # Finale: dramatic gold
+    (0.0, 0.05, "#9f96b6", 0.0075),    # Senate: cool, moody, faint haze for doorway/brazier beams
+    (7.4, 0.24, "#ffddb0", 0.005),     # Courtyard: warm daylight, light sun haze
+    (13.8, 0.10, "#ffe7c6", 0.0085),   # Stable: sunlit arch shaft
+    (26.65, 0.055, "#a49bb8", 0.0075), # Senators react: Senate mood
+    (36.65, 0.045, "#dcc8a8", 0.004),  # Archive: dim candlelit warmth, minimal haze
+    (44.7, 0.075, "#e6bb80", 0.005),   # Finale: dramatic gold, haze kept thin over the dark backdrop
 ]
 
 
@@ -1219,20 +1220,24 @@ def build_world(scene):
     links.new(mix.outputs["Shader"], out.inputs["Surface"])
     # Light atmospheric haze: a low-density world volume that scatters spot, sun and area lights
     # into soft beams and depth without fogging out the sets.
-    vol = nodes.new("ShaderNodeVolumeScatter")
-    _set_input(vol, "Color", (1.0, 0.94, 0.86, 1.0))
-    _set_input(vol, "Density", 0.012)
-    _set_input(vol, "Anisotropy", 0.55)
+    vol = None
     if "Volume" in out.inputs:
+        vol = nodes.new("ShaderNodeVolumeScatter")
+        _set_input(vol, "Color", (1.0, 0.94, 0.86, 1.0))
+        _set_input(vol, "Density", 0.006)
+        _set_input(vol, "Anisotropy", 0.6)
         links.new(vol.outputs["Volume"], out.inputs["Volume"])
     if sky is not None:
         amb_node, tint_node = sky
-        for t, strength, hex_tint in WORLD_LOOKS:
+        for t, strength, hex_tint, haze in WORLD_LOOKS:
             f = max(1, 1 + int(round(t * FPS)))
             amb_node.inputs["Strength"].default_value = strength
             amb_node.inputs["Strength"].keyframe_insert("default_value", frame=f)
             tint_node.inputs["Color2"].default_value = (*s2lin(hex_tint), 1.0)
             tint_node.inputs["Color2"].keyframe_insert("default_value", frame=f)
+            if vol is not None:
+                vol.inputs["Density"].default_value = haze
+                vol.inputs["Density"].keyframe_insert("default_value", frame=f)
         nt = world.node_tree
         if nt.animation_data and nt.animation_data.action:
             for fc in nt.animation_data.action.fcurves:
