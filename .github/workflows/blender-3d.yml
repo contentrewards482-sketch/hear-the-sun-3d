@@ -2,15 +2,6 @@ name: Render Incitatus 3D (Blender)
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - "blender/build_incitatus_3d.py"
-      - "blender/make_textures.py"
-      - "blender/make_soundtrack.py"
-      - "blender/make_overlays.py"
-      - "blender/render.sh"
-      - "blender/assets/**"
-      - ".github/workflows/blender-3d.yml"
 
 permissions:
   contents: write
@@ -99,7 +90,7 @@ jobs:
           echo "Frames: $count"
           ffmpeg -y -start_number 1 -framerate 30 -i blender/frames/frame_%04d.png \
             -i blender/soundtrack.wav \
-            -vf "ass=blender/overlays.ass,fade=t=in:st=0:d=0.25,fade=t=out:st=49.0:d=0.5" \
+            -vf "eq=saturation=1.05,curves=master='0/0 0.22/0.17 0.5/0.5 0.78/0.84 1/1',colorbalance=rs=-0.04:bs=0.07:rm=0.015:bm=-0.02:rh=0.06:gh=0.025:bh=-0.06,vignette=angle=PI/4.8,noise=alls=6:allf=t+u,ass=blender/overlays.ass,fade=t=in:st=0:d=0.25,fade=t=out:st=49.0:d=0.5" \
             -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -r 30 \
             -c:a aac -b:a 192k -ar 48000 -movflags +faststart -shortest \
             blender/incitatus-3d.mp4
