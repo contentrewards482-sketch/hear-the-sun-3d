@@ -1432,7 +1432,9 @@ def build():
                       ("use_ssr", True), ("use_ssr_halfres", True), ("ssr_quality", 0.5),
                       ("ssr_max_roughness", 0.55), ("ssr_thickness", 0.25), ("ssr_border_fade", 0.1),
                       ("ssr_firefly_fac", 8.0), ("use_ssr_refraction", False),
-                      ("use_bloom", False),
+                      ("use_bloom", True), ("bloom_threshold", 0.85), ("bloom_knee", 0.6),
+                      ("bloom_radius", 5.5), ("bloom_intensity", 0.12), ("bloom_color", (1.0, 0.86, 0.68)),
+                      ("bloom_clamp", 0.0),
                       ("use_motion_blur", True), ("motion_blur_shutter", 0.5),
                       ("motion_blur_steps", 2), ("motion_blur_max", 48),
                       ("use_volumetric_lights", True), ("volumetric_start", 0.1), ("volumetric_end", 45.0),
@@ -1442,11 +1444,16 @@ def build():
         if hasattr(eevee, attr):
             setattr(eevee, attr, val)
     try:
-        scene.view_settings.view_transform = "Standard"
+        scene.view_settings.view_transform = "AgX"
+        try:
+            scene.view_settings.look = "AgX - Medium High Contrast"
+        except Exception:
+            scene.view_settings.look = "None"
     except Exception:
         pass
     try:
-        scene.view_settings.look = "None"
+        scene.view_settings.exposure = 0.35
+        scene.view_settings.gamma = 1.0
     except Exception:
         pass
 
